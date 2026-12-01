@@ -136,6 +136,7 @@ func main() {
 	h := handlers.New(queries, templates)
 	authHandler := handlers.NewAuthHandler(queries, store)
 	accountHandler := handlers.NewAccountHandler(sqlDB, queries, store, templates)
+	apiTokenHandler := handlers.NewAPITokenHandler(queries, store, templates, os.Getenv("API_BASE_URL"))
 	sessionMiddleware := middleware.NewSessionMiddleware(store, queries)
 
 	r := chi.NewRouter()
@@ -156,6 +157,10 @@ func main() {
 		r.Get("/privasi", h.Privacy)
 		r.Get("/close-test", h.CloseTest)
 		r.Get("/uji-tertutup", http.RedirectHandler("/close-test", http.StatusMovedPermanently).ServeHTTP)
+		r.Get("/api-docs", apiTokenHandler.Docs)
+		r.Get("/api-token", apiTokenHandler.Page)
+		r.Post("/api-token", apiTokenHandler.Create)
+		r.Post("/api-token/{id}/hapus", apiTokenHandler.Delete)
 		r.Get("/hapus-akun", accountHandler.DeletePage)
 		r.Post("/hapus-akun", accountHandler.Delete)
 

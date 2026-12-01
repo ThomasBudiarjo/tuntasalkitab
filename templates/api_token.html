@@ -1,0 +1,147 @@
+{{define "api_token"}}
+<article class="page-card">
+  <h2>API Token</h2>
+  <p>
+    Buat personal API token untuk menghubungkan akun Tuntas Alkitab Anda ke
+    antarmuka kustom, widget, atau skrip pribadi melalui
+    <code>tuntasalkitab-api</code>. Token memberi akses baca dan tulis ke progres
+    bacaan akun Anda.
+  </p>
+
+  {{if .User.GoogleID.Valid}}
+  <p class="page-meta">
+    Masuk sebagai <strong>{{.User.Email.String}}</strong>.
+  </p>
+
+  {{if .NewToken}}
+  <div class="token-reveal" role="status">
+    <h3>Token baru berhasil dibuat</h3>
+    <p>
+      Salin dan simpan token ini sekarang. Demi keamanan, token lengkap tidak
+      akan ditampilkan lagi setelah halaman ini ditutup.
+    </p>
+    <div class="token-reveal-row">
+      <code id="new-api-token" class="token-value">{{.NewToken}}</code>
+      <button type="button" class="btn btn-primary" id="copy-token-btn">
+        Salin
+      </button>
+    </div>
+  </div>
+  {{end}}
+
+  {{if .Error}}
+  <p class="signup-error" role="alert">{{.Error}}</p>
+  {{end}}
+
+  <div class="page-panel">
+    <form method="post" action="/api-token" class="token-form">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}" />
+      <label for="token-name" class="signup-label">Buat token baru</label>
+      <div class="token-form-row">
+        <input
+          id="token-name"
+          name="name"
+          type="text"
+          maxlength="60"
+          required
+          placeholder="Contoh: Dashboard Pribadi, Widget Notion"
+          class="signup-input"
+          autocomplete="off"
+        />
+        <button type="submit" class="btn btn-primary token-submit">
+          Buat Token
+        </button>
+      </div>
+      <p class="signup-hint">
+        Maksimal {{.MaxTokens}} token aktif per akun. Setiap token bisa dicabut
+        kapan saja secara terpisah.
+      </p>
+    </form>
+  </div>
+
+  <h3>Token aktif</h3>
+  {{if .Tokens}}
+  <ul class="token-list">
+    {{range .Tokens}}
+    <li class="token-item">
+      <div class="token-meta">
+        <span class="token-name">{{.Name}}</span>
+        <span class="token-details">
+          <code class="token-prefix">{{.Prefix}}&hellip;</code>
+          &middot; Dibuat {{.CreatedAt}} &middot; Terakhir dipakai: {{.LastUsedAt}}
+        </span>
+      </div>
+      <form
+        method="post"
+        action="/api-token/{{.ID}}/hapus"
+        onsubmit="return confirm('Cabut token ini? Aplikasi yang memakai token ini tidak lagi bisa mengakses akun Anda.');"
+      >
+        <input type="hidden" name="csrf_token" value="{{$.CSRFToken}}" />
+        <button type="submit" class="btn btn-danger">Cabut</button>
+      </form>
+    </li>
+    {{end}}
+  </ul>
+  {{else}}
+  <p class="token-empty">Belum ada API token aktif.</p>
+  {{end}}
+
+  <h3>Cara pakai</h3>
+  <p>
+    Kirim token pada header <code>Authorization: Bearer &lt;TOKEN&gt;</code> ke
+    endpoint API berikut. Lihat
+    <a href="/api-docs">Dokumentasi API lengkap</a> untuk contoh respons JSON,
+    contoh JavaScript <code>fetch()</code>, dan spesifikasi OpenAPI.
+  </p>
+  <pre class="code-block"><code># Cek akun yang terhubung
+curl -H "Authorization: Bearer &lt;TOKEN&gt;" \
+  {{.APIBaseURL}}/api/v1/me
+
+# Ambil daftar rencana bacaan 365 hari (publik)
+curl {{.APIBaseURL}}/api/v1/plan
+
+# Ambil seluruh progres bacaan
+curl -H "Authorization: Bearer &lt;TOKEN&gt;" \
+  "{{.APIBaseURL}}/api/v1/progress?since=0"
+
+# Update / centang progres bacaan (hari 1-365)
+curl -X POST \
+  -H "Authorization: Bearer &lt;TOKEN&gt;" \
+  -H "Content-Type: application/json" \
+  -d '{"items":[{"dayOfYear":1,"completed":true,"updatedAt":1738368000000}]}' \
+  {{.APIBaseURL}}/api/v1/progress</code></pre>
+
+  <p class="page-meta">
+    <a href="/" class="btn btn-secondary">Kembali ke Tuntas Alkitab</a>
+  </p>
+
+  <script>
+    (function () {
+      var btn = document.getElementById("copy-token-btn");
+      var code = document.getElementById("new-api-token");
+      if (!btn || !code) return;
+      btn.addEventListener("click", function () {
+        var text = code.textContent.trim();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            btn.textContent = "Tersalin!";
+            setTimeout(function () {
+              btn.textContent = "Salin";
+            }, 2000);
+          });
+        } else {
+          window.prompt("Salin API token Anda:", text);
+        }
+      });
+    })();
+  </script>
+  {{else}}
+  <div class="page-panel">
+    <p>Masuk dengan akun Google Anda untuk membuat dan mengelola API token.</p>
+    <a href="/auth/google?next=/api-token" class="btn btn-primary"
+      >Masuk dengan Google</a
+    >
+  </div>
+  {{end}}
+</article>
+{{end}}

@@ -24,6 +24,7 @@
         <div class="auth-section">
           {{if .User.GoogleID.Valid}}
           <span class="user-name">{{.User.Name.String}}</span>
+          <a href="/api-token" class="btn btn-secondary">API Token</a>
           <a href="/logout" class="btn btn-secondary">Sign Out</a>
           {{else}}
           <a href="/auth/google" class="btn btn-primary" id="google-login-btn">Sign in with Google</a>
@@ -142,6 +143,8 @@
       {{if eq .Page "privasi"}}{{template "privasi" .}}
       {{else if eq .Page "hapus-akun"}}{{template "hapus_akun" .}}
       {{else if eq .Page "close-test"}}{{template "close_test" .}}
+      {{else if eq .Page "api-token"}}{{template "api_token" .}}
+      {{else if eq .Page "api-docs"}}{{template "api_docs" .}}
       {{else}}{{template "content" .}}{{end}}
     </main>
 
@@ -149,6 +152,8 @@
       <p>Menamatkan Alkitab dalam satu tahun</p>
       <p class="footer-links">
         <a href="/close-test">Close Test Android</a> &middot;
+        <a href="/api-token">API Token</a> &middot;
+        <a href="/api-docs">Dokumentasi API</a> &middot;
         <a href="/privasi">Privasi</a> &middot;
         <a href="/hapus-akun">Hapus akun</a> &middot;
         <a href="mailto:contact@tuntasalkitab.com">contact@tuntasalkitab.com</a>

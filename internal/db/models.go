@@ -8,6 +8,16 @@ import (
 	"database/sql"
 )
 
+type ApiToken struct {
+	ID          int64        `json:"id"`
+	UserID      int64        `json:"user_id"`
+	Name        string       `json:"name"`
+	TokenPrefix string       `json:"token_prefix"`
+	TokenHash   string       `json:"token_hash"`
+	CreatedAt   sql.NullTime `json:"created_at"`
+	LastUsedAt  sql.NullTime `json:"last_used_at"`
+}
+
 type ReadingProgress struct {
 	ID          int64        `json:"id"`
 	UserID      int64        `json:"user_id"`

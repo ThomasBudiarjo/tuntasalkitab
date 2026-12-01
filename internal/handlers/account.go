@@ -35,25 +35,40 @@ func NewAccountHandler(sqlDB *sql.DB, queries *db.Queries, store *sessions.Cooki
 	}
 }
 
+func ensureCSRFToken(w http.ResponseWriter, r *http.Request, store *sessions.CookieStore) (string, error) {
+	session, _ := store.Get(r, "bible-tracker")
+	token, _ := session.Values[csrfSessionKey].(string)
+	if token != "" {
+		return token, nil
+	}
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	token = hex.EncodeToString(buf)
+	session.Values[csrfSessionKey] = token
+	if err := session.Save(r, w); err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+func validCSRFToken(r *http.Request, store *sessions.CookieStore) bool {
+	session, _ := store.Get(r, "bible-tracker")
+	want, _ := session.Values[csrfSessionKey].(string)
+	got := r.PostFormValue("csrf_token")
+	return want != "" && subtle.ConstantTimeCompare([]byte(want), []byte(got)) == 1
+}
+
 func (h *AccountHandler) DeletePage(w http.ResponseWriter, r *http.Request) {
 	user, _ := h.queries.GetUserByID(r.Context(), getUserIDFromContext(r))
 	data := infoPage{User: user, Page: "hapus-akun"}
 
 	if user.GoogleID.Valid {
-		session, _ := h.store.Get(r, "bible-tracker")
-		token, _ := session.Values[csrfSessionKey].(string)
-		if token == "" {
-			buf := make([]byte, 32)
-			if _, err := rand.Read(buf); err != nil {
-				http.Error(w, "Failed to create session", http.StatusInternalServerError)
-				return
-			}
-			token = hex.EncodeToString(buf)
-			session.Values[csrfSessionKey] = token
-			if err := session.Save(r, w); err != nil {
-				http.Error(w, "Failed to create session", http.StatusInternalServerError)
-				return
-			}
+		token, err := ensureCSRFToken(w, r, h.store)
+		if err != nil {
+			http.Error(w, "Failed to create session", http.StatusInternalServerError)
+			return
 		}
 		data.CSRFToken = token
 	}
@@ -69,10 +84,7 @@ func (h *AccountHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	session, _ := h.store.Get(r, "bible-tracker")
-	want, _ := session.Values[csrfSessionKey].(string)
-	got := r.PostFormValue("csrf_token")
-	if want == "" || subtle.ConstantTimeCompare([]byte(want), []byte(got)) != 1 {
+	if !validCSRFToken(r, h.store) {
 		http.Error(w, "Permintaan tidak valid. Muat ulang halaman lalu coba lagi.", http.StatusForbidden)
 		return
 	}
@@ -83,6 +95,7 @@ func (h *AccountHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	session, _ := h.store.Get(r, "bible-tracker")
 	session.Values = map[interface{}]interface{}{}
 	session.Options.MaxAge = -1
 	session.Save(r, w)
@@ -99,6 +112,9 @@ func (h *AccountHandler) deleteUser(r *http.Request, userID int64) error {
 	defer tx.Rollback()
 
 	qtx := h.queries.WithTx(tx)
+	if err := qtx.DeleteUserAPITokens(r.Context(), userID); err != nil {
+		return err
+	}
 	if err := qtx.DeleteUserProgress(r.Context(), userID); err != nil {
 		return err
 	}
