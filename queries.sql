@@ -46,3 +46,23 @@ DELETE FROM users WHERE id = ?;
 -- name: DeleteUserProgress :exec
 DELETE FROM reading_progress WHERE user_id = ?;
 
+-- name: CreateAPIToken :one
+INSERT INTO api_tokens (user_id, name, token_prefix, token_hash)
+VALUES (?, ?, ?, ?)
+RETURNING *;
+
+-- name: ListAPITokensByUser :many
+SELECT * FROM api_tokens
+WHERE user_id = ?
+ORDER BY created_at DESC, id DESC;
+
+-- name: CountAPITokensByUser :one
+SELECT COUNT(*) FROM api_tokens WHERE user_id = ?;
+
+-- name: DeleteAPIToken :execrows
+DELETE FROM api_tokens WHERE id = ? AND user_id = ?;
+
+-- name: DeleteUserAPITokens :exec
+DELETE FROM api_tokens WHERE user_id = ?;
+
+

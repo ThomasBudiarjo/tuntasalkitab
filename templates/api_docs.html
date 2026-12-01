@@ -1,0 +1,205 @@
+{{define "api_docs"}}
+<article class="page-card">
+  <h2>Dokumentasi API</h2>
+  <p>
+    Tuntas Alkitab menyediakan HTTP JSON API agar Anda bisa membuat antarmuka
+    kustom, widget, atau skrip pribadi untuk membaca dan memperbarui progres
+    bacaan Alkitab Anda.
+  </p>
+
+  <div class="page-panel">
+    <p>
+      <strong>Base URL:</strong> <code>{{.APIBaseURL}}</code>
+    </p>
+    <p>
+      <strong>Spesifikasi OpenAPI 3.1:</strong>
+      <a href="{{.APIBaseURL}}/api/v1/openapi.yaml" target="_blank" rel="noopener"
+        >{{.APIBaseURL}}/api/v1/openapi.yaml</a
+      >
+      (bisa langsung diimpor ke Postman, Insomnia, atau Swagger UI).
+    </p>
+    <p style="margin-bottom: 0">
+      <a href="/api-token" class="btn btn-primary">Kelola API Token</a>
+    </p>
+  </div>
+
+  <h3>Autentikasi</h3>
+  <p>
+    Buat Personal API Token (berawalan <code>ta_</code>) di halaman
+    <a href="/api-token">/api-token</a>, lalu kirimkan pada header
+    <code>Authorization</code> untuk setiap endpoint yang memerlukan login:
+  </p>
+  <pre class="code-block"><code>Authorization: Bearer ta_xxxxxxxxxxxxxxxx...</code></pre>
+  <p>
+    CORS (<code>Access-Control-Allow-Origin: *</code>) diaktifkan pada seluruh
+    endpoint <code>/api/v1/*</code> sehingga Anda bisa memanggil API langsung
+    dari aplikasi web di browser menggunakan <code>fetch()</code>.
+  </p>
+
+  <h3>Endpoint</h3>
+
+  <section class="api-endpoint">
+    <div class="api-endpoint-head">
+      <span class="http-badge http-get">GET</span>
+      <code class="api-path">/api/v1/plan</code>
+      <span class="api-auth-tag">Publik</span>
+    </div>
+    <p>
+      Mengambil daftar rencana bacaan 365 hari. Mendukung caching lewat header
+      <code>ETag</code> dan <code>If-None-Match</code> (mengembalikan
+      <code>304 Not Modified</code> bila belum berubah).
+    </p>
+    <pre class="code-block"><code>// Response 200 OK
+{
+  "version": "e3b0c44298fc1c14...",
+  "days": {
+    "1": "Kej. 1-3",
+    "2": "Kej. 4-7",
+    "365": "Why. 19-22"
+  }
+}</code></pre>
+  </section>
+
+  <section class="api-endpoint">
+    <div class="api-endpoint-head">
+      <span class="http-badge http-get">GET</span>
+      <code class="api-path">/api/v1/me</code>
+      <span class="api-auth-tag">Bearer Token</span>
+    </div>
+    <p>
+      Mengembalikan profil akun yang terhubung dengan token. Cocok untuk
+      memverifikasi token atau menampilkan nama/email akun di antarmuka Anda.
+    </p>
+    <pre class="code-block"><code>// Response 200 OK
+{
+  "id": 42,
+  "email": "pembaca@example.com",
+  "name": "Budi Santoso"
+}</code></pre>
+  </section>
+
+  <section class="api-endpoint">
+    <div class="api-endpoint-head">
+      <span class="http-badge http-get">GET</span>
+      <code class="api-path">/api/v1/progress?since=0</code>
+      <span class="api-auth-tag">Bearer Token</span>
+    </div>
+    <p>
+      Mengambil snapshot lengkap progres bacaan akun Anda. Parameter
+      <code>since</code> bersifat opsional dan hanya menerima <code>0</code>
+      (nilai lain akan ditolak dengan <code>400</code>). Hari yang tidak ada di
+      <code>items</code> atau memiliki <code>completed: false</code> berarti
+      belum dibaca.
+    </p>
+    <pre class="code-block"><code>// Response 200 OK
+{
+  "serverTime": 1738368000500,
+  "items": [
+    { "dayOfYear": 1, "completed": true, "updatedAt": 1738368000500 },
+    { "dayOfYear": 12, "completed": false, "updatedAt": 1738368000500 }
+  ]
+}</code></pre>
+  </section>
+
+  <section class="api-endpoint">
+    <div class="api-endpoint-head">
+      <span class="http-badge http-post">POST</span>
+      <code class="api-path">/api/v1/progress</code>
+      <span class="api-auth-tag">Bearer Token</span>
+    </div>
+    <p>
+      Memperbarui status bacaan satu atau banyak hari sekaligus (maksimal
+      <strong>400 item</strong> unik per permintaan).
+    </p>
+    <ul>
+      <li><code>dayOfYear</code>: bilangan bulat <code>1</code>–<code>365</code>, tidak boleh duplikat dalam satu request.</li>
+      <li><code>completed</code>: <code>true</code> (selesai) atau <code>false</code> (batal centang).</li>
+      <li><code>updatedAt</code>: timestamp epoch milidetik <code>&gt; 0</code> (misalnya <code>Date.now()</code>).</li>
+    </ul>
+    <pre class="code-block"><code>// Request body (Content-Type: application/json)
+{
+  "items": [
+    { "dayOfYear": 1, "completed": true, "updatedAt": 1738368000200 },
+    { "dayOfYear": 2, "completed": false, "updatedAt": 1738368000200 }
+  ]
+}
+
+// Response 200 OK
+{
+  "serverTime": 1738368000500,
+  "items": [
+    { "dayOfYear": 1, "completed": true, "updatedAt": 1738368000500 },
+    { "dayOfYear": 2, "completed": false, "updatedAt": 1738368000500 }
+  ]
+}</code></pre>
+  </section>
+
+  <h3>Contoh JavaScript (<code>fetch</code>)</h3>
+  <pre class="code-block"><code>const API = "{{.APIBaseURL}}";
+const TOKEN = "ta_xxxxxxxx..."; // ganti dengan token Anda
+
+// 1. Ambil rencana bacaan &amp; progres akun
+const [planRes, progRes] = await Promise.all([
+  fetch(`${API}/api/v1/plan`),
+  fetch(`${API}/api/v1/progress?since=0`, {
+    headers: { Authorization: `Bearer ${TOKEN}` },
+  }),
+]);
+const plan = await planRes.json();
+const progress = await progRes.json();
+
+const completedDays = new Set(
+  progress.items.filter((i) =&gt; i.completed).map((i) =&gt; i.dayOfYear)
+);
+console.log("Hari 1:", plan.days["1"], "Selesai?", completedDays.has(1));
+
+// 2. Tandai hari ke-1 sebagai selesai
+await fetch(`${API}/api/v1/progress`, {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${TOKEN}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    items: [{ dayOfYear: 1, completed: true, updatedAt: Date.now() }],
+  }),
+});</code></pre>
+
+  <h3>Kode Status HTTP</h3>
+  <table class="api-table">
+    <thead>
+      <tr>
+        <th>Kode</th>
+        <th>Arti</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>200</code></td>
+        <td>Permintaan berhasil.</td>
+      </tr>
+      <tr>
+        <td><code>304</code></td>
+        <td>Data <code>/api/v1/plan</code> belum berubah (sesuai <code>If-None-Match</code>).</td>
+      </tr>
+      <tr>
+        <td><code>400</code></td>
+        <td>Format JSON salah, <code>since</code> bukan 0, <code>dayOfYear</code> di luar 1–365, duplikat hari, atau <code>updatedAt &lt;= 0</code>.</td>
+      </tr>
+      <tr>
+        <td><code>401</code></td>
+        <td>Header <code>Authorization</code> tidak ada, token salah, atau token sudah dicabut.</td>
+      </tr>
+      <tr>
+        <td><code>500</code></td>
+        <td>Kesalahan internal server.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p class="page-meta">
+    <a href="/api-token" class="btn btn-primary">Buat API Token</a>
+    <a href="/" class="btn btn-secondary">Kembali ke Tuntas Alkitab</a>
+  </p>
+</article>
+{{end}}

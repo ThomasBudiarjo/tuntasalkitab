@@ -45,11 +45,11 @@ func (h *AuthHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Only the deletion page asks to come back after login; any other value
+	// Only account pages ask to come back after login; any other value
 	// falls back to "/" so this cannot become an open redirect.
 	session, _ := h.store.Get(r, "bible-tracker")
-	if r.URL.Query().Get("next") == "/hapus-akun" {
-		session.Values[loginNextKey] = "/hapus-akun"
+	if next := r.URL.Query().Get("next"); isAllowedLoginNext(next) {
+		session.Values[loginNextKey] = next
 	} else {
 		delete(session.Values, loginNextKey)
 	}
@@ -58,6 +58,10 @@ func (h *AuthHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 	state := "random-state" // In production, use a secure random string
 	url := h.oauthConfig.AuthCodeURL(state, oauth2.AccessTypeOffline)
 	http.Redirect(w, r, url, http.StatusTemporaryRedirect)
+}
+
+func isAllowedLoginNext(path string) bool {
+	return path == "/hapus-akun" || path == "/api-token"
 }
 
 func (h *AuthHandler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
@@ -93,7 +97,7 @@ func (h *AuthHandler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 
 	session, _ := h.store.Get(r, "bible-tracker")
 	next := "/"
-	if v, _ := session.Values[loginNextKey].(string); v == "/hapus-akun" {
+	if v, _ := session.Values[loginNextKey].(string); isAllowedLoginNext(v) {
 		next = v
 	}
 	delete(session.Values, loginNextKey)
