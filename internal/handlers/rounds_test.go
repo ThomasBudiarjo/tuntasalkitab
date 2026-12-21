@@ -22,7 +22,11 @@ func TestRoundLifecycle(t *testing.T) {
 		req.AddCookie(f.cookie)
 		return f.do(t, req).Body.String()
 	}
-	token := csrfField.FindStringSubmatch(page())[1]
+	initial := page()
+	if !strings.Contains(initial, `value="Bacaan 2027"`) {
+		t.Errorf("expected year of first reading in WIB")
+	}
+	token := csrfField.FindStringSubmatch(initial)[1]
 	post := func(version, id int64, csrf string, want int) {
 		t.Helper()
 		form := url.Values{"name": {"Keluarga"}, "csrf_token": {csrf}, "version": {fmt.Sprint(version)}, "restore": {fmt.Sprint(id)}}
@@ -53,6 +57,7 @@ func TestRoundLifecycle(t *testing.T) {
 	}
 	for _, v := range []int64{0, h.Version} {
 		req := httptest.NewRequest("POST", "/toggle/12", nil)
+		req.Header.Set("X-Reading-User", fmt.Sprint(f.userID))
 		req.Header.Set("X-Reading-Round", fmt.Sprint(v))
 		req.AddCookie(f.cookie)
 		if w := f.do(t, req); (v == 0 && w.Code != 409) || (v != 0 && w.Code != 200) {
@@ -74,6 +79,27 @@ func TestRoundLifecycle(t *testing.T) {
 	var remaining int
 	if err := f.sqlDB.QueryRow(`SELECT (SELECT count(*) FROM reading_rounds)+(SELECT count(*) FROM reading_archives)+(SELECT count(*) FROM archived_days)`).Scan(&remaining); err != nil || remaining != 0 {
 		t.Fatal(remaining, err)
+	}
+}
+
+func TestStaleTabAfterLogout(t *testing.T) {
+	f := newAccountFixture(t)
+	get := func(path string) string {
+		req := httptest.NewRequest("GET", path, nil)
+		req.AddCookie(f.cookie)
+		return f.do(t, req).Body.String()
+	}
+	old := csrfField.FindStringSubmatch(get("/riwayat"))[1]
+	get("/logout")
+	if csrfField.FindStringSubmatch(get("/riwayat"))[1] == old {
+		t.Error("old confirmation remains valid after logout")
+	}
+	req := httptest.NewRequest("POST", "/toggle/12", nil)
+	req.AddCookie(f.cookie)
+	req.Header.Set("X-Reading-User", fmt.Sprint(f.userID))
+	req.Header.Set("X-Reading-Round", "0")
+	if w := f.do(t, req); w.Code != 409 {
+		t.Errorf("old tab toggle returned %d", w.Code)
 	}
 }
 

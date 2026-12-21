@@ -77,6 +77,7 @@ func newAccountFixture(t *testing.T) *accountFixture {
 	r.Group(func(r chi.Router) {
 		r.Use(middleware.NewSessionMiddleware(store, queries).Handler)
 		account := NewAccountHandler(sqlDB, queries, store, templates)
+		r.Get("/logout", NewAuthHandler(sqlDB, queries, store).Logout)
 		r.Get("/riwayat", account.History)
 		r.Post("/riwayat", account.SwitchRound)
 		r.Post("/toggle/{day}", New(sqlDB, queries, templates).ToggleDay)

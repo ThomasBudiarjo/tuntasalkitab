@@ -5,7 +5,6 @@ import (
 	"log"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"bible-tracker/internal/reading"
@@ -24,11 +23,8 @@ func (historyPage) Date(ms int64) string {
 	return formatDayOfYear(t.Year(), t.YearDay()) + " " + strconv.Itoa(t.Year())
 }
 func (p historyPage) CompletedDate(raw string) string {
-	raw, _, _ = strings.Cut(raw, " m=")
-	for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04:05 -0700 MST", "2006-01-02 15:04:05"} {
-		if t, err := time.Parse(layout, raw); err == nil {
-			return p.Date(t.UnixMilli())
-		}
+	if t := rounds.CompletionTime(raw); !t.IsZero() {
+		return p.Date(t.UnixMilli())
 	}
 	if len(raw) >= 10 {
 		return raw[:10]

@@ -35,6 +35,9 @@
   <form method="post" action="/riwayat">
     <h2 id="switch-title"></h2>
     <p id="switch-message"></p>
+    {{if .User.GoogleID.Valid}}
+    <p>Sinkronkan aplikasi Android dulu. Centang yang masih tersimpan hanya di HP akan hilang saat putaran berganti.</p>
+    {{end}}
     <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
     <input type="hidden" name="version" value="{{.Version}}">
     <input type="hidden" name="restore" value="0">

@@ -236,7 +236,7 @@ func (h *Handler) ToggleDay(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Database error", 500)
 		return
 	}
-	if r.Header.Get("X-Reading-Round") != strconv.FormatInt(current, 10) {
+	if r.Header.Get("X-Reading-User") != strconv.FormatInt(userID, 10) || r.Header.Get("X-Reading-Round") != strconv.FormatInt(current, 10) {
 		w.Header().Set("HX-Refresh", "true")
 		w.WriteHeader(409)
 		return

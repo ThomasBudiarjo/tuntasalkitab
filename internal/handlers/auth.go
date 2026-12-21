@@ -103,6 +103,8 @@ func (h *AuthHandler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 		next = v
 	}
 	delete(session.Values, loginNextKey)
+	// Forms opened before sign-in must not act on the new account.
+	delete(session.Values, csrfSessionKey)
 
 	existingUser, err := h.queries.GetUserByGoogleID(r.Context(), sql.NullString{String: userInfo.ID, Valid: true})
 	if err == nil {
@@ -189,6 +191,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	user, err := h.queries.GetUserByID(r.Context(), userID)
 	if err == nil && user.GoogleID.Valid {
 		delete(session.Values, "userID")
+		delete(session.Values, csrfSessionKey)
 		session.Save(r, w)
 	}
 

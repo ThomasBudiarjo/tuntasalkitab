@@ -139,7 +139,7 @@
       </div>
     </div>
 
-    <main class="container" {{if not .Page}}hx-headers='{"X-Reading-Round":"{{.Version}}"}'{{end}}>
+    <main class="container" {{if not .Page}}hx-headers='{"X-Reading-User":"{{.User.ID}}","X-Reading-Round":"{{.Version}}"}'{{end}}>
       {{if eq .Page "privasi"}}{{template "privasi" .}}
       {{else if eq .Page "riwayat"}}{{template "riwayat" .}}
       {{else if eq .Page "hapus-akun"}}{{template "hapus_akun" .}}
