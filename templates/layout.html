@@ -139,8 +139,9 @@
       </div>
     </div>
 
-    <main class="container">
+    <main class="container" {{if not .Page}}hx-headers='{"X-Reading-Round":"{{.Version}}"}'{{end}}>
       {{if eq .Page "privasi"}}{{template "privasi" .}}
+      {{else if eq .Page "riwayat"}}{{template "riwayat" .}}
       {{else if eq .Page "hapus-akun"}}{{template "hapus_akun" .}}
       {{else if eq .Page "close-test"}}{{template "close_test" .}}
       {{else if eq .Page "api-token"}}{{template "api_token" .}}

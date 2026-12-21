@@ -10,17 +10,20 @@ import (
 
 	"bible-tracker/internal/db"
 	"bible-tracker/internal/reading"
+	"bible-tracker/internal/rounds"
 
 	"github.com/go-chi/chi/v5"
 )
 
 type Handler struct {
+	db        *sql.DB
 	queries   *db.Queries
 	templates *template.Template
 }
 
-func New(queries *db.Queries, templates *template.Template) *Handler {
+func New(sqlDB *sql.DB, queries *db.Queries, templates *template.Template) *Handler {
 	return &Handler{
+		db:        sqlDB,
 		queries:   queries,
 		templates: templates,
 	}
@@ -34,6 +37,8 @@ type PageData struct {
 	ProgressPercent int
 	MissedCount     int
 	Announcement    Announcement
+	Version         int64
+	NewYear         int
 }
 
 // infoPage is the data for the text pages that share layout.html with the
@@ -129,18 +134,32 @@ type MissedMonth struct {
 	Days      []reading.DayInfo
 }
 
+// Existing readers follow the calendar. New rounds start at day one, even in December.
+func planDay(now time.Time, started int64) int {
+	if started == 0 {
+		return min(365, now.YearDay())
+	}
+	start := time.UnixMilli(started).In(rounds.Jakarta)
+	midnight := time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, rounds.Jakarta)
+	return min(365, 1+int(now.Sub(midnight)/(24*time.Hour)))
+}
+
 func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
 	userID := getUserIDFromContext(r)
-
-	now := time.Now()
-	year := reading.GetCurrentYear()
-	month := reading.GetCurrentMonth()
-	completedDays := h.getCompletedDaysMap(r.Context(), userID)
+	now := time.Now().In(rounds.Jakarta)
+	year := now.Year()
+	var version, started int64
+	if err := h.db.QueryRowContext(r.Context(), `SELECT version,started_at FROM reading_rounds WHERE user_id=?`, userID).Scan(&version, &started); err != nil && err != sql.ErrNoRows {
+		http.Error(w, "Gagal memuat putaran", 500)
+		return
+	}
+	todayDOY := planDay(now, started)
+	month := int(time.Date(year, 1, todayDOY, 0, 0, 0, 0, time.UTC).Month())
+	completedDays, first := h.getCompletedDaysMap(r.Context(), userID)
 	monthInfo := reading.GetMonthInfo(year, month, completedDays)
-	completedCount, _ := h.queries.CountCompletedDays(r.Context(), userID)
+	completedCount := int64(len(completedDays))
 	user, _ := h.queries.GetUserByID(r.Context(), userID)
 
-	todayDOY := now.YearDay()
 	missedCount := 0
 	for doy := 1; doy <= todayDOY; doy++ {
 		if !completedDays[doy] {
@@ -155,6 +174,10 @@ func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
 		ProgressPercent: int(completedCount * 100 / 365),
 		MissedCount:     missedCount,
 		Announcement:    planFixAnnouncement(year),
+		Version:         version,
+	}
+	if now.Month() == time.January && completedCount > 0 && first.In(rounds.Jakarta).Year() < year && time.UnixMilli(version).In(rounds.Jakarta).Year() < year {
+		data.NewYear = year
 	}
 
 	setNoStore(w)
@@ -184,8 +207,8 @@ func (h *Handler) GetMonth(w http.ResponseWriter, r *http.Request) {
 		month = reading.GetCurrentMonth()
 	}
 
-	year := reading.GetCurrentYear()
-	completedDays := h.getCompletedDaysMap(r.Context(), userID)
+	year := time.Now().In(rounds.Jakarta).Year()
+	completedDays, _ := h.getCompletedDaysMap(r.Context(), userID)
 	monthInfo := reading.GetMonthInfo(year, month, completedDays)
 
 	setNoStore(w)
@@ -202,7 +225,24 @@ func (h *Handler) ToggleDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	progress, err := h.queries.GetProgressByDay(r.Context(), db.GetProgressByDayParams{
+	tx, err := h.db.BeginTx(r.Context(), nil)
+	if err != nil {
+		http.Error(w, "Database error", 500)
+		return
+	}
+	defer tx.Rollback()
+	var current int64
+	if err = tx.QueryRowContext(r.Context(), `SELECT COALESCE((SELECT version FROM reading_rounds WHERE user_id=?),0)`, userID).Scan(&current); err != nil {
+		http.Error(w, "Database error", 500)
+		return
+	}
+	if r.Header.Get("X-Reading-Round") != strconv.FormatInt(current, 10) {
+		w.Header().Set("HX-Refresh", "true")
+		w.WriteHeader(409)
+		return
+	}
+	q := h.queries.WithTx(tx)
+	progress, err := q.GetProgressByDay(r.Context(), db.GetProgressByDayParams{
 		UserID:    userID,
 		DayOfYear: int64(dayOfYear),
 	})
@@ -219,10 +259,10 @@ func (h *Handler) ToggleDay(w http.ResponseWriter, r *http.Request) {
 
 	var completedAt sql.NullTime
 	if newCompleted {
-		completedAt = sql.NullTime{Time: time.Now(), Valid: true}
+		completedAt = sql.NullTime{Time: time.Now().UTC(), Valid: true}
 	}
 
-	err = h.queries.UpsertProgress(r.Context(), db.UpsertProgressParams{
+	err = q.UpsertProgress(r.Context(), db.UpsertProgressParams{
 		UserID:      userID,
 		DayOfYear:   int64(dayOfYear),
 		Completed:   sql.NullBool{Bool: newCompleted, Valid: true},
@@ -233,7 +273,13 @@ func (h *Handler) ToggleDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	year := reading.GetCurrentYear()
+	count, err := q.CountCompletedDays(r.Context(), userID)
+	if err != nil || tx.Commit() != nil {
+		http.Error(w, "Failed to update progress", 500)
+		return
+	}
+	w.Header().Set("HX-Trigger", `{"readingProgress":{"count":`+strconv.FormatInt(count, 10)+`}}`)
+	year := time.Now().In(rounds.Jakarta).Year()
 	date := time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, dayOfYear-1)
 	passage := reading.GetPassageByDayOfYear(dayOfYear)
 
@@ -249,29 +295,38 @@ func (h *Handler) ToggleDay(w http.ResponseWriter, r *http.Request) {
 	h.templates.ExecuteTemplate(w, "day_item", dayInfo)
 }
 
-func (h *Handler) getCompletedDaysMap(ctx context.Context, userID int64) map[int]bool {
+func (h *Handler) getCompletedDaysMap(ctx context.Context, userID int64) (map[int]bool, time.Time) {
 	completed := make(map[int]bool)
+	var first time.Time
 	progress, err := h.queries.GetProgress(ctx, userID)
 	if err != nil {
-		return completed
+		return completed, first
 	}
 
 	for _, p := range progress {
 		if p.Completed.Bool {
 			completed[int(p.DayOfYear)] = true
+			if p.CompletedAt.Valid && (first.IsZero() || p.CompletedAt.Time.Before(first)) {
+				first = p.CompletedAt.Time
+			}
 		}
 	}
-	return completed
+	return completed, first
 }
 
 func (h *Handler) GetMissedDays(w http.ResponseWriter, r *http.Request) {
 	userID := getUserIDFromContext(r)
 
-	now := time.Now()
+	now := time.Now().In(rounds.Jakarta)
 	year := now.Year()
-	todayDOY := now.YearDay()
+	var started int64
+	if err := h.db.QueryRowContext(r.Context(), `SELECT started_at FROM reading_rounds WHERE user_id=?`, userID).Scan(&started); err != nil && err != sql.ErrNoRows {
+		http.Error(w, "Gagal memuat putaran", 500)
+		return
+	}
+	todayDOY := planDay(now, started)
 
-	completedDays := h.getCompletedDaysMap(r.Context(), userID)
+	completedDays, _ := h.getCompletedDaysMap(r.Context(), userID)
 
 	var months []MissedMonth
 
