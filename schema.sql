@@ -37,4 +37,26 @@ CREATE TABLE IF NOT EXISTS api_tokens (
 CREATE INDEX IF NOT EXISTS idx_api_tokens_user ON api_tokens(user_id);
 CREATE INDEX IF NOT EXISTS idx_api_tokens_hash ON api_tokens(token_hash);
 
+-- The existing progress table always represents the active round.
+CREATE TABLE IF NOT EXISTS reading_rounds (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    started_at INTEGER NOT NULL DEFAULT 0,
+    version INTEGER NOT NULL
+);
 
+CREATE TABLE IF NOT EXISTS reading_archives (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    started_at INTEGER NOT NULL DEFAULT 0,
+    archived_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_archives_user ON reading_archives(user_id);
+
+CREATE TABLE IF NOT EXISTS archived_days (
+    archive_id INTEGER NOT NULL REFERENCES reading_archives(id) ON DELETE CASCADE,
+    day_of_year INTEGER NOT NULL,
+    completed_at DATETIME,
+    PRIMARY KEY (archive_id, day_of_year)
+);
