@@ -18,12 +18,33 @@ type ApiToken struct {
 	LastUsedAt  sql.NullTime `json:"last_used_at"`
 }
 
+type ArchivedDay struct {
+	ArchiveID   int64        `json:"archive_id"`
+	DayOfYear   int64        `json:"day_of_year"`
+	CompletedAt sql.NullTime `json:"completed_at"`
+}
+
+type ReadingArchive struct {
+	ID         int64  `json:"id"`
+	UserID     int64  `json:"user_id"`
+	Name       string `json:"name"`
+	StartedAt  int64  `json:"started_at"`
+	ArchivedAt int64  `json:"archived_at"`
+}
+
 type ReadingProgress struct {
 	ID          int64        `json:"id"`
 	UserID      int64        `json:"user_id"`
 	DayOfYear   int64        `json:"day_of_year"`
 	Completed   sql.NullBool `json:"completed"`
 	CompletedAt sql.NullTime `json:"completed_at"`
+}
+
+type ReadingRound struct {
+	UserID    int64  `json:"user_id"`
+	Name      string `json:"name"`
+	StartedAt int64  `json:"started_at"`
+	Version   int64  `json:"version"`
 }
 
 type User struct {

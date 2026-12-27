@@ -1,4 +1,21 @@
 {{define "content"}}
+{{if .NewYear}}
+<aside class="year-choice" id="year-choice">
+  <strong>Selamat Tahun Baru {{.NewYear}}!</strong>
+  <p>Kamu sudah membaca {{.CompletedCount}} dari 365 hari.</p>
+  <a class="btn btn-primary" href="/riwayat?mulai">Mulai bacaan baru</a>
+  <button class="btn btn-secondary" type="button" id="continue-reading">Lanjutkan bacaan</button>
+</aside>
+<script>
+  const yearChoice = document.getElementById('year-choice');
+  const choiceKey = 'continue-{{.User.ID}}-{{.NewYear}}';
+  document.getElementById('continue-reading').onclick = () => {
+    yearChoice.hidden = true;
+    localStorage.setItem(choiceKey, 'yes');
+  };
+  yearChoice.hidden = localStorage.getItem(choiceKey) === 'yes';
+</script>
+{{end}}
 <div class="tracker-card">
   <div class="card-header">
     <label for="month-select">Month:</label>
@@ -63,8 +80,9 @@
   <div class="progress-header">
     <span class="progress-text"
       >Progress:
-      <strong>{{.CompletedCount}}/365</strong> ({{.ProgressPercent}}%)</span
+      <strong>{{.CompletedCount}}/365</strong> <span id="percentage">({{.ProgressPercent}}%)</span></span
     >
+    <a class="history-link" href="/riwayat">Riwayat bacaan ›</a>
   </div>
   <div class="progress-bar">
     <div class="progress-fill" style="width: {{.ProgressPercent}}%"></div>
@@ -89,6 +107,14 @@
 {{end}}
 
 <script>
+  document.body.addEventListener('readingProgress', function (event) {
+    const count = event.detail.count;
+    const percent = Math.floor(count * 100 / 365);
+    document.querySelector('.progress-text strong').textContent = count + '/365';
+    document.getElementById('percentage').textContent = '(' + percent + '%)';
+    document.querySelector('.progress-fill').style.width = percent + '%';
+  });
+
   function toggleMode(checkbox) {
     var content = document.getElementById("month-content");
     var label = document.getElementById("mode-label");

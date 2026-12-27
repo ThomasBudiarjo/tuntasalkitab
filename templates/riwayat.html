@@ -1,0 +1,77 @@
+{{define "riwayat"}}
+<article class="history" lang="id">
+  <a class="history-link" href="/">‹ Kembali ke bacaan</a>
+  <h2>Riwayat bacaan</h2>
+  {{if .Finished}}<p class="achievement">Kamu sudah menamatkan Alkitab <strong>{{.Finished}} kali</strong>!</p>{{end}}
+  <section class="active-round">
+    <div class="round-row"><strong>{{.Name}}</strong><span>Aktif</span></div>
+    <p>{{.Completed}}/365 hari{{if eq .Completed 365}} · Tuntas{{end}}</p>
+    <progress max="365" value="{{.Completed}}" aria-label="Progres bacaan"></progress>
+    {{if .Completed}}
+    <button type="button" class="btn btn-primary" id="start-round">Mulai bacaan baru</button>
+    {{else}}<a class="btn btn-primary" href="/">Buka bacaan</a>{{end}}
+  </section>
+  <h3>Arsip</h3>
+  {{range .Archives}}
+  <details class="archive">
+    <summary>
+      <span><strong>{{.Name}}</strong><small>Diarsipkan {{$.Date .ArchivedAt}}</small></span>
+      <span>{{if eq (len .Days) 365}}Tuntas{{else}}{{len .Days}}/365 hari{{end}}</span>
+    </summary>
+    <button type="button" class="btn btn-secondary" data-restore="{{.ID}}" data-name="{{.Name}}">Pulihkan putaran</button>
+    {{range .Days}}
+    <div class="round-row">
+      <span><small>Hari {{.Day}}</small>{{$.Passage .Day}}</span>
+      <small>{{$.CompletedDate .CompletedAt}}</small>
+    </div>
+    {{end}}
+  </details>
+  {{else}}
+  <p>Belum ada arsip. Saat kamu mulai lagi, semua centang dan tanggal bacaan sebelumnya tersimpan di sini.</p>
+  {{end}}
+  {{if not .User.GoogleID.Valid}}<p class="guest-note">Sebagai tamu, kamu hanya bisa membuka riwayat dari peramban ini. Masuk dengan Google agar riwayat bisa diakses di perangkat lain.</p>{{end}}
+</article>
+<dialog class="switch-round" aria-labelledby="switch-title">
+  <form method="post" action="/riwayat">
+    <h2 id="switch-title"></h2>
+    <p id="switch-message"></p>
+    {{if .User.GoogleID.Valid}}
+    <p>Sinkronkan aplikasi Android dulu. Centang yang masih tersimpan hanya di HP akan hilang saat putaran berganti.</p>
+    {{end}}
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    <input type="hidden" name="version" value="{{.Version}}">
+    <input type="hidden" name="restore" value="0">
+    {{if .Completed}}
+    <label>Nama arsip putaran saat ini
+      <input name="name" maxlength="80" required pattern=".*\S.*" value="{{.Name}}">
+    </label>
+    {{else}}<input type="hidden" name="name" value="{{.Name}}">{{end}}
+    <div class="round-row">
+      <button class="btn btn-secondary" type="button" id="cancel-round">Batal</button>
+      <button class="btn btn-primary" type="submit"></button>
+    </div>
+  </form>
+</dialog>
+<script>
+  const dialog = document.querySelector('.switch-round');
+  function confirmRound(id, name) {
+    const form = dialog.querySelector('form');
+    form.reset();
+    form.elements.restore.value = id;
+    document.getElementById('switch-title').textContent = id ? 'Pulihkan ' + name + '?' : 'Mulai dari nol?';
+    document.getElementById('switch-message').textContent = id
+      ? 'Putaran ini akan aktif kembali.{{if .Completed}} Progres saat ini ({{.Completed}}/365) akan diarsipkan.{{end}}'
+      : 'Semua centang dan tanggal untuk {{.Completed}} hari akan disimpan. Putaran baru dimulai dari 0/365.';
+    form.querySelector('[type=submit]').textContent = id ? 'Pulihkan' : 'Arsipkan dan mulai';
+    dialog.showModal();
+  }
+  document.getElementById('cancel-round').onclick = () => dialog.close();
+  document.querySelectorAll('[data-restore]').forEach(button => {
+    button.onclick = () => confirmRound(button.dataset.restore, button.dataset.name);
+  });
+  {{if .Completed}}
+  document.getElementById('start-round').onclick = () => confirmRound(0);
+  {{if .Start}}confirmRound(0);{{end}}
+  {{end}}
+</script>
+{{end}}

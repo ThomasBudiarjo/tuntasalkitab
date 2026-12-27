@@ -94,6 +94,7 @@
     <pre class="code-block"><code>// Response 200 OK
 {
   "serverTime": 1738368000500,
+  "roundVersion": 0,
   "items": [
     { "dayOfYear": 1, "completed": true, "updatedAt": 1738368000500 },
     { "dayOfYear": 12, "completed": false, "updatedAt": 1738368000500 }
@@ -110,6 +111,7 @@
     <p>
       Memperbarui status bacaan satu atau banyak hari sekaligus (maksimal
       <strong>400 item</strong> unik per permintaan).
+      Kirim <code>roundVersion</code> dari progres yang kamu ubah. Jika tidak dikirim, nilainya 0 dan hanya berlaku sebelum pergantian putaran pertama.
     </p>
     <ul>
       <li><code>dayOfYear</code>: bilangan bulat <code>1</code>–<code>365</code>, tidak boleh duplikat dalam satu request.</li>
@@ -118,6 +120,7 @@
     </ul>
     <pre class="code-block"><code>// Request body (Content-Type: application/json)
 {
+  "roundVersion": 0,
   "items": [
     { "dayOfYear": 1, "completed": true, "updatedAt": 1738368000200 },
     { "dayOfYear": 2, "completed": false, "updatedAt": 1738368000200 }
@@ -127,6 +130,7 @@
 // Response 200 OK
 {
   "serverTime": 1738368000500,
+  "roundVersion": 0,
   "items": [
     { "dayOfYear": 1, "completed": true, "updatedAt": 1738368000500 },
     { "dayOfYear": 2, "completed": false, "updatedAt": 1738368000500 }
@@ -161,6 +165,7 @@ await fetch(`${API}/api/v1/progress`, {
     "Content-Type": "application/json",
   },
   body: JSON.stringify({
+    roundVersion: progress.roundVersion,
     items: [{ dayOfYear: 1, completed: true, updatedAt: Date.now() }],
   }),
 });</code></pre>
@@ -189,6 +194,10 @@ await fetch(`${API}/api/v1/progress`, {
       <tr>
         <td><code>401</code></td>
         <td>Header <code>Authorization</code> tidak ada, token salah, atau token sudah dicabut.</td>
+      </tr>
+      <tr>
+        <td><code>409</code></td>
+        <td>Putaran berubah. Ambil ulang progres tanpa mengirim ulang perubahan dari putaran lama.</td>
       </tr>
       <tr>
         <td><code>500</code></td>

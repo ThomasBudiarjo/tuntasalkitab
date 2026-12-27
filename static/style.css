@@ -274,8 +274,83 @@ body {
 }
 
 .progress-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
     margin-bottom: 0.5rem;
 }
+
+.history-link, .history h2, .switch-round h2, .active-round, .year-choice strong {
+    color: var(--color-primary);
+}
+.history-link {
+    font-weight: 600;
+    text-decoration: none;
+    font-size: .94rem;
+}
+.history-link:hover { text-decoration: underline; }
+.history, .switch-round, .year-choice {
+    background: var(--color-surface);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-md);
+    padding: clamp(1rem, 4vw, 2rem);
+    overflow-wrap: anywhere;
+}
+.history { overflow-y: auto; }
+.history h2, .history h3 { margin: 1rem 0 .5rem; }
+.history small, .guest-note { display: block; color: #526477; font-size: .93rem; }
+.guest-note, .archive .round-row, .archive { border-top: 1px solid var(--color-border); }
+.guest-note { margin-top: 1.25rem; padding-top: 1rem; }
+.active-round, .year-choice {
+    background: #edf5f0;
+    padding: 1rem;
+    border-radius: var(--radius-md);
+    margin: .75rem 0 1rem;
+}
+.active-round strong { font-size: 1.15rem; }
+.active-round progress { width: 100%; accent-color: var(--color-primary); margin: .4rem 0 .75rem; }
+.round-row, .archive summary {
+    display: flex;
+    gap: .75rem;
+    align-items: center;
+    justify-content: space-between;
+}
+.archive summary { padding: 1rem 0; cursor: pointer; }
+.archive summary span:first-child { flex: 1; }
+.archive summary::after { content: '⌄'; color: var(--color-primary); }
+.archive[open] summary::after { transform: rotate(180deg); }
+.archive .round-row { padding: .6rem 0; }
+.archive .round-row > small, .archive summary span:last-child { white-space: nowrap; }
+.archive .btn { margin-bottom: 1rem; }
+.switch-round {
+    margin: auto;
+    width: min(92%, 28rem);
+    border: none;
+    color: inherit;
+}
+.switch-round::backdrop { background: rgba(12, 36, 30, .48); }
+.switch-round p { margin: .75rem 0 1rem; }
+.switch-round label { display: block; font-weight: 600; margin-bottom: 1rem; }
+.switch-round input[name=name] {
+    width: 100%;
+    font: inherit;
+    font-weight: 400;
+    padding: .65rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    margin-top: .35rem;
+    outline-color: var(--color-primary);
+}
+.history .btn, .switch-round .btn, .year-choice .btn {
+    min-height: 42px;
+    font: inherit;
+    font-weight: 600;
+    white-space: normal;
+    padding: .5rem .85rem;
+}
+.year-choice p { margin-bottom: .5rem; }
+.year-choice .btn { font-size: .93rem; }
 
 .progress-text {
     color: var(--color-text-muted);
@@ -1328,5 +1403,4 @@ details.missed-card[open] .missed-chevron {
     color: var(--color-text);
     background: var(--color-bg);
 }
-
 

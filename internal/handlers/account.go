@@ -112,6 +112,16 @@ func (h *AccountHandler) deleteUser(r *http.Request, userID int64) error {
 	defer tx.Rollback()
 
 	qtx := h.queries.WithTx(tx)
+	// SQLite connections may have foreign-key cascades disabled.
+	for _, query := range []string{
+		`DELETE FROM archived_days WHERE archive_id IN (SELECT id FROM reading_archives WHERE user_id=?)`,
+		`DELETE FROM reading_archives WHERE user_id=?`,
+		`DELETE FROM reading_rounds WHERE user_id=?`,
+	} {
+		if _, err := tx.ExecContext(r.Context(), query, userID); err != nil {
+			return err
+		}
+	}
 	if err := qtx.DeleteUserAPITokens(r.Context(), userID); err != nil {
 		return err
 	}

@@ -38,7 +38,9 @@ ON CONFLICT(user_id, day_of_year) DO UPDATE SET
 SELECT COUNT(*) FROM reading_progress WHERE user_id = ? AND completed = TRUE;
 
 -- name: MergeUserProgress :exec
-UPDATE reading_progress SET user_id = ? WHERE user_id = ?;
+INSERT INTO reading_progress(user_id,day_of_year,completed,completed_at)
+SELECT sqlc.arg(target),p.day_of_year,1,p.completed_at FROM reading_progress p WHERE p.user_id=sqlc.arg(guest) AND p.completed=1
+ON CONFLICT(user_id,day_of_year) DO UPDATE SET completed=1,completed_at=excluded.completed_at WHERE NOT reading_progress.completed;
 
 -- name: DeleteUser :exec
 DELETE FROM users WHERE id = ?;
@@ -64,5 +66,3 @@ DELETE FROM api_tokens WHERE id = ? AND user_id = ?;
 
 -- name: DeleteUserAPITokens :exec
 DELETE FROM api_tokens WHERE user_id = ?;
-
-

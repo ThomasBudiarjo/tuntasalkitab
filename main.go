@@ -133,8 +133,8 @@ func main() {
 		log.Fatal("Failed to parse templates:", err)
 	}
 
-	h := handlers.New(queries, templates)
-	authHandler := handlers.NewAuthHandler(queries, store)
+	h := handlers.New(sqlDB, queries, templates)
+	authHandler := handlers.NewAuthHandler(sqlDB, queries, store)
 	accountHandler := handlers.NewAccountHandler(sqlDB, queries, store, templates)
 	apiTokenHandler := handlers.NewAPITokenHandler(queries, store, templates, os.Getenv("API_BASE_URL"))
 	sessionMiddleware := middleware.NewSessionMiddleware(store, queries)
@@ -150,6 +150,8 @@ func main() {
 		r.Use(sessionMiddleware.Handler)
 
 		r.Get("/", h.Index)
+		r.Get("/riwayat", accountHandler.History)
+		r.Post("/riwayat", accountHandler.SwitchRound)
 		r.Get("/month", h.GetMonth)
 		r.Get("/missed", h.GetMissedDays)
 		r.Post("/toggle/{day}", h.ToggleDay)

@@ -10,6 +10,17 @@ import (
 	"database/sql"
 )
 
+const countAPITokensByUser = `-- name: CountAPITokensByUser :one
+SELECT COUNT(*) FROM api_tokens WHERE user_id = ?
+`
+
+func (q *Queries) CountAPITokensByUser(ctx context.Context, userID int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countAPITokensByUser, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countCompletedDays = `-- name: CountCompletedDays :one
 SELECT COUNT(*) FROM reading_progress WHERE user_id = ? AND completed = TRUE
 `
@@ -19,6 +30,39 @@ func (q *Queries) CountCompletedDays(ctx context.Context, userID int64) (int64, 
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const createAPIToken = `-- name: CreateAPIToken :one
+INSERT INTO api_tokens (user_id, name, token_prefix, token_hash)
+VALUES (?, ?, ?, ?)
+RETURNING id, user_id, name, token_prefix, token_hash, created_at, last_used_at
+`
+
+type CreateAPITokenParams struct {
+	UserID      int64  `json:"user_id"`
+	Name        string `json:"name"`
+	TokenPrefix string `json:"token_prefix"`
+	TokenHash   string `json:"token_hash"`
+}
+
+func (q *Queries) CreateAPIToken(ctx context.Context, arg CreateAPITokenParams) (ApiToken, error) {
+	row := q.db.QueryRowContext(ctx, createAPIToken,
+		arg.UserID,
+		arg.Name,
+		arg.TokenPrefix,
+		arg.TokenHash,
+	)
+	var i ApiToken
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Name,
+		&i.TokenPrefix,
+		&i.TokenHash,
+		&i.CreatedAt,
+		&i.LastUsedAt,
+	)
+	return i, err
 }
 
 const createAnonymousUser = `-- name: CreateAnonymousUser :one
@@ -65,12 +109,38 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 	return i, err
 }
 
+const deleteAPIToken = `-- name: DeleteAPIToken :execrows
+DELETE FROM api_tokens WHERE id = ? AND user_id = ?
+`
+
+type DeleteAPITokenParams struct {
+	ID     int64 `json:"id"`
+	UserID int64 `json:"user_id"`
+}
+
+func (q *Queries) DeleteAPIToken(ctx context.Context, arg DeleteAPITokenParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteAPIToken, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteUser = `-- name: DeleteUser :exec
 DELETE FROM users WHERE id = ?
 `
 
 func (q *Queries) DeleteUser(ctx context.Context, id int64) error {
 	_, err := q.db.ExecContext(ctx, deleteUser, id)
+	return err
+}
+
+const deleteUserAPITokens = `-- name: DeleteUserAPITokens :exec
+DELETE FROM api_tokens WHERE user_id = ?
+`
+
+func (q *Queries) DeleteUserAPITokens(ctx context.Context, userID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteUserAPITokens, userID)
 	return err
 }
 
@@ -212,17 +282,56 @@ func (q *Queries) GetUserByID(ctx context.Context, id int64) (User, error) {
 	return i, err
 }
 
+const listAPITokensByUser = `-- name: ListAPITokensByUser :many
+SELECT id, user_id, name, token_prefix, token_hash, created_at, last_used_at FROM api_tokens
+WHERE user_id = ?
+ORDER BY created_at DESC, id DESC
+`
+
+func (q *Queries) ListAPITokensByUser(ctx context.Context, userID int64) ([]ApiToken, error) {
+	rows, err := q.db.QueryContext(ctx, listAPITokensByUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ApiToken{}
+	for rows.Next() {
+		var i ApiToken
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Name,
+			&i.TokenPrefix,
+			&i.TokenHash,
+			&i.CreatedAt,
+			&i.LastUsedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mergeUserProgress = `-- name: MergeUserProgress :exec
-UPDATE reading_progress SET user_id = ? WHERE user_id = ?
+INSERT INTO reading_progress(user_id,day_of_year,completed,completed_at)
+SELECT ?1,p.day_of_year,1,p.completed_at FROM reading_progress p WHERE p.user_id=?2 AND p.completed=1
+ON CONFLICT(user_id,day_of_year) DO UPDATE SET completed=1,completed_at=excluded.completed_at WHERE NOT reading_progress.completed
 `
 
 type MergeUserProgressParams struct {
-	UserID   int64 `json:"user_id"`
-	UserID_2 int64 `json:"user_id_2"`
+	Target int64 `json:"target"`
+	Guest  int64 `json:"guest"`
 }
 
 func (q *Queries) MergeUserProgress(ctx context.Context, arg MergeUserProgressParams) error {
-	_, err := q.db.ExecContext(ctx, mergeUserProgress, arg.UserID, arg.UserID_2)
+	_, err := q.db.ExecContext(ctx, mergeUserProgress, arg.Target, arg.Guest)
 	return err
 }
 
@@ -271,111 +380,3 @@ func (q *Queries) UpsertProgress(ctx context.Context, arg UpsertProgressParams) 
 	)
 	return err
 }
-
-const createAPIToken = `-- name: CreateAPIToken :one
-INSERT INTO api_tokens (user_id, name, token_prefix, token_hash)
-VALUES (?, ?, ?, ?)
-RETURNING id, user_id, name, token_prefix, token_hash, created_at, last_used_at
-`
-
-type CreateAPITokenParams struct {
-	UserID      int64  `json:"user_id"`
-	Name        string `json:"name"`
-	TokenPrefix string `json:"token_prefix"`
-	TokenHash   string `json:"token_hash"`
-}
-
-func (q *Queries) CreateAPIToken(ctx context.Context, arg CreateAPITokenParams) (ApiToken, error) {
-	row := q.db.QueryRowContext(ctx, createAPIToken,
-		arg.UserID,
-		arg.Name,
-		arg.TokenPrefix,
-		arg.TokenHash,
-	)
-	var i ApiToken
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.Name,
-		&i.TokenPrefix,
-		&i.TokenHash,
-		&i.CreatedAt,
-		&i.LastUsedAt,
-	)
-	return i, err
-}
-
-const listAPITokensByUser = `-- name: ListAPITokensByUser :many
-SELECT id, user_id, name, token_prefix, token_hash, created_at, last_used_at FROM api_tokens
-WHERE user_id = ?
-ORDER BY created_at DESC, id DESC
-`
-
-func (q *Queries) ListAPITokensByUser(ctx context.Context, userID int64) ([]ApiToken, error) {
-	rows, err := q.db.QueryContext(ctx, listAPITokensByUser, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ApiToken{}
-	for rows.Next() {
-		var i ApiToken
-		if err := rows.Scan(
-			&i.ID,
-			&i.UserID,
-			&i.Name,
-			&i.TokenPrefix,
-			&i.TokenHash,
-			&i.CreatedAt,
-			&i.LastUsedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const countAPITokensByUser = `-- name: CountAPITokensByUser :one
-SELECT COUNT(*) FROM api_tokens WHERE user_id = ?
-`
-
-func (q *Queries) CountAPITokensByUser(ctx context.Context, userID int64) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countAPITokensByUser, userID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
-const deleteAPIToken = `-- name: DeleteAPIToken :execrows
-DELETE FROM api_tokens WHERE id = ? AND user_id = ?
-`
-
-type DeleteAPITokenParams struct {
-	ID     int64 `json:"id"`
-	UserID int64 `json:"user_id"`
-}
-
-func (q *Queries) DeleteAPIToken(ctx context.Context, arg DeleteAPITokenParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, deleteAPIToken, arg.ID, arg.UserID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const deleteUserAPITokens = `-- name: DeleteUserAPITokens :exec
-DELETE FROM api_tokens WHERE user_id = ?
-`
-
-func (q *Queries) DeleteUserAPITokens(ctx context.Context, userID int64) error {
-	_, err := q.db.ExecContext(ctx, deleteUserAPITokens, userID)
-	return err
-}
-
