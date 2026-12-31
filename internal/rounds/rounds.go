@@ -35,10 +35,11 @@ type History struct {
 	Archives  []Archive `json:"archives"`
 }
 
-// Web checks use Go timestamps (including older monotonic suffixes); API checks use UTC SQL timestamps.
+// Web checks use Go timestamps (including older monotonic suffixes), which Turso
+// stores with a numeric offset; API checks use UTC SQL timestamps.
 func CompletionTime(raw string) time.Time {
 	raw, _, _ = strings.Cut(raw, " m=")
-	for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04:05 -0700 MST", "2006-01-02 15:04:05"} {
+	for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04:05Z07:00", "2006-01-02 15:04:05 -0700 MST", "2006-01-02 15:04:05"} {
 		if t, err := time.Parse(layout, raw); err == nil {
 			return t.In(Jakarta)
 		}
