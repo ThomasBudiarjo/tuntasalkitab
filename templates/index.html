@@ -3,7 +3,8 @@
 <aside class="year-choice" id="year-choice">
   <strong>Selamat Tahun Baru {{.NewYear}}!</strong>
   <p>Kamu sudah membaca {{.CompletedCount}} dari 365 hari.</p>
-  <a class="btn btn-primary" href="/riwayat?mulai">Mulai bacaan baru</a>
+  {{if .Wrapped}}<a class="btn btn-primary" href="/wrapped">Lihat Wrapped 2026</a>{{end}}
+  <a class="btn {{if .Wrapped}}btn-secondary{{else}}btn-primary{{end}}" href="/riwayat?mulai">Mulai bacaan baru</a>
   <button class="btn btn-secondary" type="button" id="continue-reading">Lanjutkan bacaan</button>
 </aside>
 <script>

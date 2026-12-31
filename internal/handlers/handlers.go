@@ -39,6 +39,7 @@ type PageData struct {
 	Announcement    Announcement
 	Version         int64
 	NewYear         int
+	Wrapped         bool // the new year follows the year Wrapped covers
 }
 
 // infoPage is the data for the text pages that share layout.html with the
@@ -178,6 +179,7 @@ func (h *Handler) Index(w http.ResponseWriter, r *http.Request) {
 	}
 	if now.Month() == time.January && completedCount > 0 && first.In(rounds.Jakarta).Year() < year && time.UnixMilli(version).In(rounds.Jakarta).Year() < year {
 		data.NewYear = year
+		data.Wrapped = year == wrappedYear+1
 	}
 
 	setNoStore(w)

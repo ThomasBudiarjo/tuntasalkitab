@@ -3,6 +3,7 @@
   <a class="history-link" href="/">‹ Kembali ke bacaan</a>
   <h2>Riwayat bacaan</h2>
   {{if .Finished}}<p class="achievement">Kamu sudah menamatkan Alkitab <strong>{{.Finished}} kali</strong>!</p>{{end}}
+  {{if .Wrapped}}<p><a class="history-link" href="/wrapped">Lihat Wrapped 2026 ›</a></p>{{end}}
   <section class="active-round">
     <div class="round-row"><strong>{{.Name}}</strong><span>Aktif</span></div>
     <p>{{.Completed}}/365 hari{{if eq .Completed 365}} · Tuntas{{end}}</p>

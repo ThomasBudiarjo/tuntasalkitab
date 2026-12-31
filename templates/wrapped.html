@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#12382d" />
+    <title>Wrapped {{.Year}} · Tuntas Alkitab</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+    <link rel="preload" href="/static/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/static/wrapped.css" />
+  </head>
+  <body>
+    <canvas id="stage" aria-hidden="true"></canvas>
+    <header class="bar">
+      <div class="segments" aria-hidden="true"></div>
+      <div class="bar-row">
+        <span class="brand">Tuntas Alkitab</span>
+        <button type="button" class="icon" id="music" aria-pressed="false" aria-label="Musik">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="when-sound" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="when-silent" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+        </button>
+        <button type="button" class="icon" id="pause" aria-pressed="false" aria-label="Jeda">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="when-playing" d="M8 5v14M16 5v14"/><path class="when-paused" d="M8 5l11 7-11 7z"/></svg>
+        </button>
+        <a class="icon" href="/" aria-label="Tutup">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </a>
+      </div>
+    </header>
+    <button type="button" class="zone zone-prev" id="prev" aria-label="Sebelumnya"></button>
+    <button type="button" class="zone zone-next" id="next" aria-label="Berikutnya"></button>
+    <audio id="song" src="/static/wrapped.mp3" preload="none" loop></audio>
+    <p class="sr-only" id="announce" aria-live="polite"></p>
+
+    <main>
+      {{with .Stats}}{{$n := len .Readings}}
+      <section class="slide" data-scene="intro">
+        <div class="copy">
+          <h1>{{with $.FirstName}}{{.}}, ini{{else}}Ini{{end}} {{$.Year}}-mu bersama Alkitab</h1>
+          <p>{{if $n}}Setiap titik adalah satu hari bacaan. Yang menyala sudah kamu centang.{{else}}Setiap titik adalah satu hari bacaan. Di 2026 belum ada yang kamu centang.{{end}}</p>
+        </div>
+        <div class="viz"></div>
+      </section>
+
+      {{if $n}}
+      <section class="slide" data-scene="total">
+        <div class="copy">
+          <h2><span class="huge" data-count>{{$n}}</span> {{if eq $n 365}}bacaan. Kamu menamatkan Alkitab!{{else}}dari 365 bacaan{{end}}</h2>
+          <p>{{if eq $n 365}}Seluruh 66 kitab dan 1.189 pasal, dari Kejadian sampai Wahyu.{{else if $.Chapters}}{{if $.Percent}}Itu {{$.Percent}}% dari rencana setahun, dengan{{else}}Dari situ,{{end}} {{$.Num $.Chapters}} pasal{{if $.Percent}} yang{{end}} selesai utuh.{{else}}Langkah pertama yang nyata di rencana setahun.{{end}}</p>
+        </div>
+        <div class="viz"></div>
+      </section>
+
+      {{if $.Chapters}}
+      <section class="slide" data-scene="books">
+        <div class="copy">
+          {{if $.FinishedBooks}}
+          <h2><span class="huge" data-count>{{$.FinishedBooks}}</span> kitab selesai utuh</h2>
+          <p>{{with $.LongestBook}}Yang terpanjang: {{.Name}}, {{.Total}} pasal.{{end}}{{with $.NearestBook}} Paling dekat selesai: {{.Name}}, {{.Read}} dari {{.Total}} pasal.{{end}}</p>
+          {{else}}
+          <h2><span class="huge" data-count>{{$.Chapters}}</span> pasal selesai utuh</h2>
+          <p>{{with $.NearestBook}}Paling dekat selesai: {{.Name}}, {{.Read}} dari {{.Total}} pasal.{{else}}Ini rak 66 kitabmu. Bagian yang terisi sudah kamu baca.{{end}}</p>
+          {{end}}
+        </div>
+        <div class="viz"></div>
+      </section>
+      {{end}}
+
+      {{if .BestMonth}}
+      <section class="slide" data-scene="months">
+        <div class="copy">
+          <h2>{{.BestMonth}} bulan paling setiamu</h2>
+          <p>Kamu mencentang bacaan di {{.BestMonthDays}} hari berbeda bulan itu.{{if ge .PeakCount 5}} Rekor sehari: {{.PeakCount}} bacaan pada {{$.Date .PeakDate}}.{{end}}</p>
+        </div>
+        <div class="viz"></div>
+      </section>
+      {{end}}
+
+      {{with .Streak}}
+      <section class="slide" data-scene="streak">
+        <div class="copy">
+          <h2><span class="huge" data-count>{{.Days}}</span> hari tanpa putus</h2>
+          <p>Rentetan terpanjangmu, dari {{$.Date .From}} sampai {{$.Date .To}}.</p>
+        </div>
+        <div class="viz"></div>
+      </section>
+      {{end}}
+
+      {{if .Gap}}
+      <section class="slide" data-scene="comeback">
+        <div class="copy">
+          <h2>Ada jeda {{.Gap.Days}} hari. Lalu kamu kembali.</h2>
+          <p>Sejak {{$.Date .Gap.Return}}, {{.AfterGap}} bacaan lagi kamu centang.</p>
+        </div>
+        <div class="viz"></div>
+      </section>
+      {{end}}
+
+      {{with .Period}}
+      <section class="slide" data-scene="clock" data-period="{{.Name}}">
+        <div class="copy">
+          <h2>{{.Name}} adalah waktumu</h2>
+          <p>Di {{.Days}} dari {{$.Stats.ActiveDays}} hari aktifmu, kamu mencentang bacaan antara pukul {{.Clock}} WIB.</p>
+        </div>
+        <div class="viz"></div>
+      </section>
+      {{end}}
+      {{end}}
+
+      {{if .Readers}}
+      <section class="slide" data-scene="community">
+        <div class="copy">
+          <h2>{{if and $n (gt .Readers 1)}}Kamu tidak membaca sendirian{{else}}{{$.Num .Readers}} orang membaca di 2026{{end}}</h2>
+          <p>{{$.Num .Readers}} pembaca mencentang {{$.Num .TotalReadings}} bacaan di Tuntas Alkitab.{{if .Finishers}} {{if eq $n 365}}Kamu satu dari {{.Finishers}} orang yang menamatkannya.{{else}}{{.Finishers}} orang menamatkan semuanya.{{end}}{{end}}{{if $n}} Titik kuning di tengah itu kamu.{{end}}</p>
+        </div>
+        <div class="viz"></div>
+      </section>
+      {{end}}
+      {{end}}
+
+      <section class="slide" data-scene="finale">
+        <div class="viz"></div>
+        <div class="copy">
+          <h2>{{if .NewRound}}Halaman {{.NextYear}} sudah kamu buka{{else if .Current}}Mau lanjut dari mana di {{.NextYear}}?{{else}}Mulai halaman pertamamu di {{.NextYear}}{{end}}</h2>
+          <div class="choices">
+            {{if and .Current (not .NewRound)}}
+            <a class="choice choice-main" href="/riwayat?mulai"><strong>Mulai tahun baru</strong><span>Dari 0 lagi. {{.Current}} bacaanmu tersimpan di arsip.</span></a>
+            <a class="choice" href="/" data-continue="continue-{{.User.ID}}-{{.NextYear}}"><strong>{{if lt .Current 365}}Lanjutkan bacaan{{else}}Buka bacaan 2026{{end}}</strong><span>{{if lt .Current 365}}Tinggal {{.Sub 365 .Current}} bacaan sampai tuntas.{{else}}Lihat lagi 365 bacaan yang sudah tuntas.{{end}}</span></a>
+            {{else}}
+            <a class="choice choice-main" href="/"><strong>{{if .Current}}Lanjutkan bacaan{{else}}Mulai membaca{{end}}</strong><span>{{if .Current}}{{.Current}} dari 365 sudah tercentang.{{else}}Bacaan hari ini sudah menunggu.{{end}}</span></a>
+            {{end}}
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script type="application/json" id="wrapped-data">{{.Stats}}</script>
+    <script src="/static/wrapped.js"></script>
+  </body>
+</html>

@@ -14,7 +14,8 @@ import (
 type historyPage struct {
 	infoPage
 	rounds.History
-	Start bool
+	Start   bool
+	Wrapped bool
 }
 
 func (historyPage) Passage(day int) string { return reading.GetPassageByDayOfYear(day) }
@@ -51,7 +52,13 @@ func (h *AccountHandler) History(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Gagal memuat riwayat", 500)
 		return
 	}
-	page := historyPage{infoPage: infoPage{Page: "riwayat", User: user, CSRFToken: token}, History: history, Start: r.URL.Query().Has("mulai")}
+	readings, err := wrappedReadings(r.Context(), h.db, uid)
+	if err != nil {
+		log.Print(err)
+		http.Error(w, "Gagal memuat riwayat", 500)
+		return
+	}
+	page := historyPage{infoPage: infoPage{Page: "riwayat", User: user, CSRFToken: token}, History: history, Start: r.URL.Query().Has("mulai"), Wrapped: len(readings) > 0}
 	if err = h.templates.ExecuteTemplate(w, "layout.html", page); err != nil {
 		log.Print(err)
 	}

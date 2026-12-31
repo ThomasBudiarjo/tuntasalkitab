@@ -152,6 +152,7 @@ func main() {
 		r.Get("/", h.Index)
 		r.Get("/riwayat", accountHandler.History)
 		r.Post("/riwayat", accountHandler.SwitchRound)
+		r.Get("/wrapped", h.Wrapped)
 		r.Get("/month", h.GetMonth)
 		r.Get("/missed", h.GetMissedDays)
 		r.Post("/toggle/{day}", h.ToggleDay)
