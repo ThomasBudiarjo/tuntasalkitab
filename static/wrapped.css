@@ -52,6 +52,7 @@ h1, h2 {
     font-variant-numeric: tabular-nums;
     margin-bottom: 0.06em;
 }
+.nowrap { white-space: nowrap; }
 .copy { max-width: 60rem; }
 .copy p { margin-top: 1rem; max-width: 34ch; text-wrap: pretty; }
 
@@ -121,6 +122,22 @@ h1, h2 {
 #music[aria-pressed=true] .when-silent, #music[aria-pressed=false] .when-sound { display: none; }
 .last #pause { display: none; }
 
+/* The browser holds sound back until a tap, so the first slide asks for one. */
+.waiting .segments .now::after { animation-play-state: paused; }
+.waiting #music, .waiting #pause { visibility: hidden; }
+.start {
+    align-self: center;
+    margin-top: 1.5rem; padding: 0 2.5rem; height: 56px;
+    background: var(--dot); color: var(--bg);
+    border: 0; border-radius: 28px;
+    font-family: inherit; font-size: 1.25rem; font-weight: 750;
+    cursor: pointer; pointer-events: auto;
+    transition: transform 160ms var(--ease), background-color 160ms var(--ease);
+}
+.start:hover { background: var(--hi); }
+.start:active { transform: scale(0.97); }
+.start[hidden] { display: none; }
+
 .story .zone {
     display: block; position: absolute; z-index: 1; inset-block: 0;
     background: none; border: 0; cursor: pointer;
@@ -181,5 +198,5 @@ h1, h2 {
     .story .copy > *, .story .choice, .segments .now::after { animation: none; }
     .segments .now::after { transform: none; }
     #pause { display: none; }
-    .choice { transition: none; }
+    .choice, .start { transition: none; }
 }

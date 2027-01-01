@@ -51,6 +51,7 @@
   let W = 0;
   let H = 0;
   let index = 0;
+  const startButton = document.getElementById('start');
   let scene = null; // { colors, decor } of the slide on screen
   let previousColor = null;
   let origin = { x: 0, y: 0 };
@@ -496,6 +497,7 @@
     document.getElementById('announce').textContent = slide.querySelector('.copy').textContent.replace(/\s+/g, ' ').trim();
     layout(still);
     slide.querySelectorAll('[data-count]').forEach(countUp);
+    root.classList.toggle('waiting', !startButton.hidden && index === 0);
   }
 
   // Playing, held and paused are separate so releasing a hold keeps a pause.
@@ -532,8 +534,8 @@
     else if (event.key === ' ' && event.target === document.body) { event.preventDefault(); setPaused(!paused); }
   });
 
-  // Music plays from the start where the browser allows it, otherwise from the
-  // first tap or key. Holding a slide keeps it playing; pausing stops it.
+  // Music plays from the start where the browser allows it. Otherwise the first
+  // slide waits, and the tap that starts the story starts the music. Holding a slide keeps it playing; pausing stops it.
   const song = document.getElementById('song');
   const musicButton = document.getElementById('music');
   let blocked = false;
@@ -550,7 +552,17 @@
     }
     showMusic();
   }
-  function showMusic() { musicButton.setAttribute('aria-pressed', String(wanted && !blocked)); }
+  function showMusic() {
+    musicButton.setAttribute('aria-pressed', String(wanted && !blocked));
+    if (startButton.hidden !== blocked) return;
+    startButton.hidden = !blocked;
+    root.classList.toggle('waiting', blocked && index === 0);
+    if (scene && index === 0) layout(still); // the button takes room from the picture
+  }
+  // The same tap reaches the listener below, which starts the music.
+  startButton.addEventListener('click', (event) => {
+    show(1, event.detail ? { x: event.clientX, y: event.clientY } : undefined);
+  });
   musicButton.addEventListener('click', () => {
     wanted = !wanted || blocked;
     blocked = false;
