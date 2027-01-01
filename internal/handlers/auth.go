@@ -47,7 +47,7 @@ func (h *AuthHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Only account pages ask to come back after login; any other value
+	// Only pages about the account ask to come back after login; any other value
 	// falls back to "/" so this cannot become an open redirect.
 	session, _ := h.store.Get(r, "bible-tracker")
 	if next := r.URL.Query().Get("next"); isAllowedLoginNext(next) {
@@ -63,7 +63,7 @@ func (h *AuthHandler) GoogleLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func isAllowedLoginNext(path string) bool {
-	return path == "/hapus-akun" || path == "/api-token"
+	return path == "/hapus-akun" || path == "/api-token" || path == "/wrapped"
 }
 
 func (h *AuthHandler) GoogleCallback(w http.ResponseWriter, r *http.Request) {

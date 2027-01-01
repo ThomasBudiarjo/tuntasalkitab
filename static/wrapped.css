@@ -127,14 +127,18 @@ h1, h2 {
 .waiting #music, .waiting #pause { visibility: hidden; }
 .start {
     align-self: center;
+    display: inline-flex; align-items: center;
     margin-top: 1.5rem; padding: 0 2.5rem; height: 56px;
     background: var(--dot); color: var(--bg);
     border: 0; border-radius: 28px;
     font-family: inherit; font-size: 1.25rem; font-weight: 750;
+    text-decoration: none;
     cursor: pointer; pointer-events: auto;
     transition: transform 160ms var(--ease), background-color 160ms var(--ease);
 }
 .start:hover { background: var(--hi); }
+.start-plain, .start-plain:hover { margin-top: 0.5rem; background: none; color: inherit; font-size: 1.0625rem; }
+.start-plain:hover { text-decoration: underline; }
 .start:active { transform: scale(0.97); }
 .start[hidden] { display: none; }
 

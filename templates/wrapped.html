@@ -7,7 +7,7 @@
     <title>Wrapped {{.Year}} · Tuntas Alkitab</title>
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
     <link rel="preload" href="/static/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/static/wrapped.css?v=3" />
+    <link rel="stylesheet" href="/static/wrapped.css?v=4" />
   </head>
   <body>
     <canvas id="stage" aria-hidden="true"></canvas>
@@ -32,14 +32,15 @@
     <p class="sr-only" id="announce" aria-live="polite"></p>
 
     <main>
-      {{with .Stats}}{{$n := len .Readings}}
+      {{with .Stats}}{{$n := len .Readings}}{{$signIn := and (not $n) (not $.User.GoogleID.Valid)}}
       <section class="slide" data-scene="intro">
         <div class="copy">
           <h1>{{with $.FirstName}}{{.}}, ini{{else}}Ini{{end}} <span class="nowrap">{{$.Year}}-mu</span> bersama Alkitab</h1>
-          <p>{{if $n}}Setiap titik adalah satu hari bacaan. Yang menyala sudah kamu centang.{{else}}Setiap titik adalah satu hari bacaan. Di 2026 belum ada yang kamu centang.{{end}}</p>
+          <p>{{if $n}}Setiap titik adalah satu hari bacaan. Yang menyala sudah kamu centang.{{else if $signIn}}Masuk dengan akun Google yang kamu pakai membaca, supaya bacaanmu muncul di sini.{{else}}Setiap titik adalah satu hari bacaan. Di 2026 belum ada yang kamu centang.{{end}}</p>
         </div>
         <div class="viz"></div>
-        <button type="button" class="start" id="start" hidden>Mulai</button>
+        {{if $signIn}}<a class="start" href="/auth/google?next=/wrapped">Masuk dengan Google</a>{{end}}
+        <button type="button" class="start{{if $signIn}} start-plain{{end}}" id="start" hidden>{{if $signIn}}Lihat tanpa masuk{{else}}Mulai{{end}}</button>
       </section>
 
       {{if $n}}
